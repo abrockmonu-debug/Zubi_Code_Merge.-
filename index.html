@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zubi Merge Game</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+        canvas {
+            border: 2px solid #555;
+            background-color: #eee;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            touch-action: none; /* Prevents default browser actions on touch */
+        }
+        .info-panel {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 1.2em;
+        }
+    </style>
+</head>
+<body>
+    <h1>Zubi Merge</h1>
+    <canvas id="gameCanvas"></canvas>
+    <div class="info-panel">
+        <p>Merge two adjacent tiles with the same word to create the next one.</p>
+        <p>Click or tap on a tile to select it, then click or tap on an adjacent, matching tile to merge.</p>
+        <p>Current Score: <span id="score">0</span></p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const TILE_SIZE = 70;
+        const GRID_SIZE = 5;
+        const PADDING = 10;
+        let score = 0;
+        const zubicodeMap = {
+            '0': 'Happening', '1': 'How', '2': 'Zubi', '3': 'Baby', '4': 'Whatley', '5': 'Are', '6': 'You', '7': 'Hello', '8': 'What', '9': 'Is', '10': 'Goodbye', '20': 'Daylist', '25': 'Sorry', '30': 'Maths', '40': 'Stop', '43': 'Wow', '44': 'With', '45': 'Counting', '46': 'By', '47': 'Playtime', '48': 'Number', '49': 'Bed', '50': 'Go', '51': 'Dont', '59': 'Cuddles', '71': 'Or', '72': 'Yes', '73': 'No', '74': 'Why', '75': 'Please', '76': 'Calculator', '77': 'Countdown', '78': 'Count', '79': 'Down', '80': 'Up', '81': 'Can', '82': 'We', '83': 'Do', '84': 'That', '85': 'It\'s', '86': 'To', '87': 'Some', '88': 'Now', '89': 'My', '90': 'School', '91': 'Not', '92': 'Finished', '93': 'Code', '94': 'Talking', '95': 'In', '96': 'Circles', '97': 'Know', '98': 'Triangles', '99': 'Timer', '100': 'Love', '189': 'Mummy'
+        };
+        const zubicodeNumbers = Object.keys(zubicodeMap).map(Number);
+        
+        // Zubicode levels for the game
+        const gameLevels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 25, 30, 40, 43, 44, 45, 46, 47, 48, 49, 50, 51];
+
+        // Ensure canvas dimensions are square and based on grid
+        canvas.width = canvas.height = GRID_SIZE * (TILE_SIZE + PADDING) + PADDING;
+
+        let grid = [];
+        let selectedTile = null;
+
+        function getRandomZubiCode() {
+            const randomIndex = Math.floor(Math.random() * 4); // Start with a smaller set of tiles
+            return gameLevels[randomIndex];
+        }
+
+        function createGrid() {
+            for (let i = 0; i < GRID_SIZE; i++) {
+                grid[i] = [];
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    grid[i][j] = getRandomZubiCode();
+                }
+            }
+        }
+
+        function getNextZubiCode(currentCode) {
+            const currentIndex = gameLevels.indexOf(currentCode);
+            if (currentIndex !== -1 && currentIndex < gameLevels.length - 1) {
+                return gameLevels[currentIndex + 1];
+            }
+            return null; // No next code in the sequence
+        }
+
+        function drawGrid() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    const x = j * (TILE_SIZE + PADDING) + PADDING;
+                    const y = i * (TILE_SIZE + PADDING) + PADDING;
+                    const code = grid[i][j];
+                    const word = zubicodeMap[code] || '???';
+
+                    // Draw the tile
+                    ctx.fillStyle = selectedTile && selectedTile.row === i && selectedTile.col === j ? '#ffdd77' : '#fff';
+                    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                    ctx.strokeStyle = '#ccc';
+                    ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+
+                    // Draw the word
+                    ctx.fillStyle = '#333';
+                    ctx.font = '14px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(word, x + TILE_SIZE / 2, y + TILE_SIZE / 2);
+                }
+            }
+        }
+
+        function handleClick(event) {
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+            const col = Math.floor(x / (TILE_SIZE + PADDING));
+            const row = Math.floor(y / (TILE_SIZE + PADDING));
+
+            if (row < 0 || row >= GRID_SIZE || col < 0 || col >= GRID_SIZE) {
+                return; // Clicked outside grid
+            }
+
+            const clickedTile = { row: row, col: col };
+
+            if (selectedTile) {
+                const isAdjacent = (Math.abs(selectedTile.row - clickedTile.row) <= 1 && selectedTile.col === clickedTile.col) ||
+                                   (Math.abs(selectedTile.col - clickedTile.col) <= 1 && selectedTile.row === clickedTile.row);
+
+                if (isAdjacent && grid[selectedTile.row][selectedTile.col] === grid[clickedTile.row][clickedTile.col]) {
+                    // It's a valid merge!
+                    const newCode = getNextZubiCode(grid[selectedTile.row][selectedTile.col]);
+                    if (newCode !== null) {
+                        grid[clickedTile.row][clickedTile.col] = newCode;
+                        grid[selectedTile.row][selectedTile.col] = getRandomZubiCode(); // Replace with new tile
+                        score += newCode; // Add to score
+                        document.getElementById('score').innerText = score;
+                    }
+                }
+                selectedTile = null; // Deselect tile after any action
+            } else {
+                selectedTile = clickedTile;
+            }
+
+            drawGrid();
+        }
+
+        canvas.addEventListener('mousedown', handleClick);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // Prevent scrolling
+            handleClick(e.touches[0]);
+        });
+
+        // Initialize the game
+        createGrid();
+        drawGrid();
+
+    </script>
+</body>
+</html>
